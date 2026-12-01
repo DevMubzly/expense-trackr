@@ -29,10 +29,7 @@ import {
   toCategoryInput,
 } from "@/lib/convex-transactions";
 import { useApi } from "@/lib/use-api";
-import {
-  CURRENCY_META,
-  CURRENCY_OPTIONS,
-} from "@/lib/currencies";
+import { CURRENCY_META } from "@/lib/currencies";
 import {
   daysInMonth,
   formatAmount,
@@ -278,6 +275,7 @@ function TransactionForm({
       }
       return;
     }
+    setCurrency(initialCurrency);
     const nextCategories = categoriesFor(next === "income" ? "income" : "expense");
     if (!nextCategories.some((option) => option.id === category)) {
       setCategory(nextCategories[0].id);
@@ -285,25 +283,9 @@ function TransactionForm({
     setFee("");
   }
 
-  function changeCurrency(next: Currency) {
-    if (next === currency) return;
-    const entered = parseNumericInput(amount);
-    const decimals = CURRENCY_META[next].decimals;
-    if (entered > 0) {
-      setAmount(
-        formatNumericInput(
-          decimals > 0 ? entered.toFixed(decimals) : String(Math.round(entered)),
-          decimals > 0,
-        ),
-      );
-    }
-    setCurrency(next);
-  }
-
   function scanReceipt(file: File | undefined) {
     if (!file) return;
     setAmount(formatNumericInput("48500"));
-    setCurrency("UGX");
     setCategory("shopping");
     setNote("Supermarket receipt");
     gooeyToast.success("Receipt scanned", {
@@ -430,19 +412,6 @@ function TransactionForm({
           options={TYPES}
         />
       </div>
-
-      {!isTransfer ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="text-[13px] text-muted-foreground">Currency:</p>
-          <DropdownSelect
-            value={currency}
-            onValueChange={(value) => changeCurrency(value as Currency)}
-            ariaLabel="Transaction currency"
-            className="w-40 min-[360px]:w-52"
-            options={CURRENCY_OPTIONS}
-          />
-        </div>
-      ) : null}
 
       <div className="flex w-56 items-end gap-2 pb-2">
         <span className="pb-1 text-sm font-medium text-muted-foreground">

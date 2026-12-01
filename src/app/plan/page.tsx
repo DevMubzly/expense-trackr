@@ -55,12 +55,16 @@ import {
   addDays,
   formatNumber,
   formatNumericInput,
-  monthLabel,
   parseNumericInput,
   parseYmd,
   relativeDay,
   ymd,
 } from "@/lib/format";
+import {
+  cycleForMonth,
+  paydayCycleFor,
+  shiftMonthKey,
+} from "@/lib/budget-cycle";
 import { PERIOD_LABELS, PERIOD_OPTIONS } from "@/lib/periods";
 import { CURRENCY_META } from "@/lib/currencies";
 import { useNow } from "@/lib/use-now";
@@ -170,15 +174,6 @@ function shortDateLabel(value: string) {
   });
 }
 
-function shiftMonthKey(key: string, delta: number) {
-  const [year, month] = key.split("-").map(Number);
-  if (!year || !month) return "";
-  const total = year * 12 + (month - 1) + delta;
-  const nextYear = Math.floor(total / 12);
-  const nextMonth = ((total % 12) + 12) % 12 + 1;
-  return `${nextYear}-${String(nextMonth).padStart(2, "0")}`;
-}
-
 function contributionSpark(
   goals: Goal[],
   activity: PlanActivity[],
@@ -245,20 +240,25 @@ export default function PlanPage() {
   const { version, bumpVersion } = useTransactionDialog();
   const display = useCurrency();
   const now = useNow();
-  const currentMonth = now ? ymd(now).slice(0, 7) : "";
-  const [budgetMonth, setBudgetMonth] = useState<string | null>(null);
-  const activeBudgetMonth = budgetMonth ?? currentMonth;
+  const settingsApi = useApi<Settings>(`/api/settings?v=${version}`);
+  const payday = settingsApi.data?.payday ?? 28;
+  const currentCycle = now ? paydayCycleFor(now, payday) : null;
+  const [budgetCycleMonth, setBudgetCycleMonth] = useState<string | null>(null);
+  const activeBudgetMonth =
+    budgetCycleMonth ?? currentCycle?.start.slice(0, 7) ?? "";
+  const activeCycle = activeBudgetMonth
+    ? cycleForMonth(activeBudgetMonth, payday)
+    : currentCycle;
   const goalsApi = useApi<Goal[]>(`/api/goals?v=${version}`);
   const debtsApi = useApi<Debt[]>(`/api/debts?v=${version}`);
   const budgetsApi = useApi<BudgetProgress[]>(
     activeBudgetMonth
-      ? `/api/budgets?month=${activeBudgetMonth}&v=${version}`
+      ? `/api/budgets?cycle=${activeBudgetMonth}&v=${version}`
       : null,
   );
   const recurringApi = useApi<RecurringRule[]>(`/api/recurring?v=${version}`);
   const netWorthApi = useApi<NetWorth>(`/api/networth?v=${version}`);
   const accountsApi = useApi<Account[]>(`/api/accounts?v=${version}`);
-  const settingsApi = useApi<Settings>(`/api/settings?v=${version}`);
   const [period, setPeriod] = useState<StatPeriod>("30d");
   const activityApi = useApi<PlanActivity[]>(
     `/api/plan/activity?period=${period}&v=${version}`,
@@ -544,12 +544,7 @@ export default function PlanPage() {
         rule.frequency === "daily" ? 30 : rule.frequency === "weekly" ? 4 : 1;
       return total + rule.amountUgx * multiplier;
     }, 0);
-  const budgetLabel = activeBudgetMonth
-    ? monthLabel(activeBudgetMonth)
-    : "This month";
-  const canGoNewerBudget = Boolean(
-    activeBudgetMonth && currentMonth && activeBudgetMonth < currentMonth,
-  );
+  const budgetLabel = activeCycle?.label ?? "This pay period";
   const sectionNav = [
     { id: "goals" as const, label: "Savings", count: goals.length },
     { id: "debts" as const, label: "Debts", count: debts.length },
@@ -571,11 +566,10 @@ export default function PlanPage() {
     (debt) => debtFilter === "all" || debt.direction === debtFilter,
   );
 
-  function moveBudgetMonth(delta: number) {
+  function moveBudgetCycle(delta: number) {
     if (!activeBudgetMonth) return;
     const next = shiftMonthKey(activeBudgetMonth, delta);
-    if (!next || (currentMonth && next > currentMonth)) return;
-    setBudgetMonth(next);
+    if (next) setBudgetCycleMonth(next);
   }
 
   return (
@@ -1217,7 +1211,7 @@ export default function PlanPage() {
 
       <SectionPanel
         title="Budgets"
-        info="Category and overall spending limits with month navigation."
+        info="Category and overall spending limits with pay period navigation."
         className={showsSection("budgets") ? undefined : "hidden"}
         hint={`${budgetLabel} · monthly and weekly limits`}
         action={
@@ -1225,17 +1219,16 @@ export default function PlanPage() {
             <Button
               variant="ghost"
               size="icon-sm"
-              onClick={() => moveBudgetMonth(-1)}
-              aria-label="View older budget month"
+              onClick={() => moveBudgetCycle(-1)}
+              aria-label="View older pay period"
             >
               <Icon icon={ArrowLeft01Icon} className="size-4" />
             </Button>
             <Button
               variant="ghost"
               size="icon-sm"
-              onClick={() => moveBudgetMonth(1)}
-              disabled={!canGoNewerBudget}
-              aria-label="View newer budget month"
+              onClick={() => moveBudgetCycle(1)}
+              aria-label="View newer pay period"
             >
               <Icon icon={ArrowRight01Icon} className="size-4" />
             </Button>

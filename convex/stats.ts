@@ -1,4 +1,5 @@
 import type { Doc, Id } from "./_generated/dataModel";
+import { isInCycle, paydayCycleFor } from "../src/lib/budget-cycle";
 
 type Input = {
   params: Record<string, unknown> | undefined;
@@ -66,6 +67,9 @@ export function buildStats(input: Input) {
   const incomes = notTransfers.filter((t) => t.type === "income");
   const monthlyExpenses = expenses.filter((t) => t.spentOn.startsWith(month));
   const monthlyIncome = incomes.filter((t) => t.spentOn.startsWith(month));
+  const cycle = paydayCycleFor(now, Number(settings.payday ?? 28));
+  const cycleExpenses = expenses.filter((t) => isInCycle(t.spentOn, cycle));
+  const budgetSpent = sum(cycleExpenses);
   const todayExpenses = expenses.filter((t) => t.spentOn === today);
   const todayIncome = incomes.filter((t) => t.spentOn === today);
   const weekExpenses = expenses.filter((t) => t.spentOn >= ymd(addDays(now, -6)) && t.spentOn <= today);
@@ -87,7 +91,6 @@ export function buildStats(input: Input) {
   const elapsed = now.getDate();
   const cumulative: { date: string; spent: number; pace: number }[] = [];
   const daily: Record<string, string | number>[] = [];
-  let running = 0;
   for (let day = 1; day <= elapsed; day += 1) {
     const date = `${month}-${String(day).padStart(2, "0")}`;
     const dayRows = monthlyExpenses.filter((t) => t.spentOn === date);
@@ -96,11 +99,17 @@ export function buildStats(input: Input) {
       point[category.id] = sum(dayRows.filter((t) => t.category === category.id));
     }
     daily.push(point);
-    running += Number(point.total);
+  }
+
+  // Pace chart spans the pay period, not the calendar month.
+  let cycleRunning = 0;
+  for (let day = 1; day <= cycle.elapsed; day += 1) {
+    const date = ymd(addDays(parseYmd(cycle.start), day - 1));
+    cycleRunning += sum(cycleExpenses.filter((t) => t.spentOn === date));
     cumulative.push({
       date,
-      spent: running,
-      pace: Math.round((limitUgx / daysInMonth) * day),
+      spent: cycleRunning,
+      pace: Math.round((limitUgx / cycle.days) * day),
     });
   }
 
@@ -156,6 +165,12 @@ export function buildStats(input: Input) {
   return {
     month,
     monthLabel: parseYmd(`${month}-01`).toLocaleDateString("en-GB", { month: "long", year: "numeric" }),
+    budgetCycle: {
+      ...cycle,
+      spent: budgetSpent,
+      limit: limitUgx,
+      remaining: limitUgx - budgetSpent,
+    },
     period: {
       key: periodKey,
       label: periodKey,

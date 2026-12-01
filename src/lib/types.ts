@@ -300,6 +300,21 @@ export type BudgetProgress = Budget & {
   spentUgx: number;
 };
 
+export type BudgetCycle = {
+  start: string;
+  end: string;
+  days: number;
+  elapsed: number;
+  daysLeft: number;
+  label: string;
+};
+
+export type BudgetCycleStats = BudgetCycle & {
+  spent: number;
+  limit: number;
+  remaining: number;
+};
+
 export type RecurringRule = {
   id: string;
   name: string;
@@ -332,6 +347,7 @@ export type NetWorth = {
 export type Stats = {
   month: string;
   monthLabel: string;
+  budgetCycle: BudgetCycleStats;
   period: PeriodStats;
   totals: {
     month: number;

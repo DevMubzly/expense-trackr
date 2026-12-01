@@ -197,8 +197,10 @@ export function InsightsBento({ period }: { period: StatPeriod }) {
     weekdayStats?.monthLabel ?? stats?.monthLabel ?? "This month";
   const categoriesLabel =
     categoriesStats?.monthLabel ?? stats?.monthLabel ?? "This month";
-  const cumulativeLabel =
-    cumulativeStats?.monthLabel ?? stats?.monthLabel ?? "This month";
+  const cumulativeCycleLabel =
+    cumulativeStats?.budgetCycle.label ??
+    stats?.budgetCycle.label ??
+    "This pay period";
   const months = stats?.months ?? [];
   const MONTHS_PER_PAGE = 6;
   const monthPageCount = Math.max(
@@ -688,7 +690,7 @@ export function InsightsBento({ period }: { period: StatPeriod }) {
 
         <SectionPanel
           title="Cumulative pace"
-          hint={`${cumulativeLabel} · spend against a straight-line budget`}
+          hint={`${cumulativeCycleLabel} · spend against a straight-line budget`}
           className="xl:col-span-2"
           bodyClassName="p-3"
           action={monthNav(

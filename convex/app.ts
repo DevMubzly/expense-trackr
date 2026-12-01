@@ -4,6 +4,7 @@ import { mutation, query } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { QueryCtx, MutationCtx } from "./_generated/server";
 import { buildStats } from "./stats";
+import { cycleForMonth, isInCycle, paydayCycleFor } from "../src/lib/budget-cycle";
 
 /* -------------------------------------------------------------------------- */
 /* Helpers                                                                    */
@@ -137,6 +138,8 @@ export const read = query({
 
     if (endpoint === "budgets") {
       const month = typeof params?.month === "string" ? params.month : monthKey();
+      const cycleMonth = typeof params?.cycle === "string" && /^\d{4}-\d{2}$/.test(params.cycle) ? params.cycle : month;
+      const cycle = cycleForMonth(cycleMonth, Number(settings?.payday ?? 28));
       return budgets.map((b) => ({
         id: b._id,
         name: b.name,
@@ -148,7 +151,9 @@ export const read = query({
           transactions.filter(
             (t) =>
               t.type === "expense" &&
-              t.spentOn.startsWith(month) &&
+              (b.period === "monthly"
+                ? isInCycle(t.spentOn, cycle)
+                : t.spentOn.startsWith(month)) &&
               (!b.categoryId || t.categoryId === b.categoryId),
           ),
         ),
@@ -229,9 +234,6 @@ export const read = query({
     if (endpoint === "overview") {
       const liquidUgx = shapedAccounts.reduce((t, a) => t + a.balanceUgx, 0);
       const month = monthKey();
-      const monthlyExpenses = transactions.filter(
-        (t) => t.type === "expense" && t.spentOn.startsWith(month),
-      );
       const monthlyIncome = transactions.filter(
         (t) => t.type === "income" && t.spentOn.startsWith(month),
       );
@@ -239,6 +241,12 @@ export const read = query({
       const limitUgx = budget?.limitUgx ?? 0;
       const today = new Date();
       const payday = settings?.payday ?? 28;
+      const cycle = paydayCycleFor(today, payday);
+      const budgetSpent = sum(
+        transactions.filter(
+          (t) => t.type === "expense" && isInCycle(t.spentOn, cycle),
+        ),
+      );
       const daysToPayday = payday >= today.getDate()
         ? payday - today.getDate()
         : daysInMonth(month) - today.getDate() + payday;
@@ -255,8 +263,8 @@ export const read = query({
         },
         budget: {
           limitUgx,
-          spentUgx: sum(monthlyExpenses),
-          remainingUgx: limitUgx - sum(monthlyExpenses),
+          spentUgx: budgetSpent,
+          remainingUgx: limitUgx - budgetSpent,
         },
         earnings: {
           expectedMonthlyUgx: incomeSources.filter((s) => s.active).reduce((t, s) => t + s.expectedMonthlyUgx, 0),

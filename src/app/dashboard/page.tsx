@@ -54,7 +54,7 @@ import { useCategories } from "@/components/categories-provider";
 import { useCurrency } from "@/components/currency-provider";
 import { useAuth } from "@/components/auth-provider";
 import { CURRENCY_META } from "@/lib/currencies";
-import { daysInMonth, formatNumber, parseYmd, relativeDay, ymd } from "@/lib/format";
+import { formatNumber, parseYmd, relativeDay, ymd } from "@/lib/format";
 import { PERIOD_LABELS, PERIOD_OPTIONS } from "@/lib/periods";
 import type { StatPeriod, Stats } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -105,8 +105,9 @@ export default function DashboardPage() {
   );
 
   const forecast = stats?.forecast;
-  const budget = stats?.totals.budget ?? 0;
-  const spent = stats?.totals.month ?? 0;
+  const budgetCycle = stats?.budgetCycle;
+  const budget = budgetCycle?.limit ?? 0;
+  const spent = budgetCycle?.spent ?? 0;
   const pct = budget > 0 ? Math.min(100, (spent / budget) * 100) : 0;
   const remaining = Math.max(0, budget - spent);
   const trendStatus: "neutral" | "danger" | "success" =
@@ -277,19 +278,19 @@ export default function DashboardPage() {
           <PanelHeader
             title={
               <span className="flex items-center gap-1.5">
-                Month pace
-                <SectionInfo label="Month pace">
-                  How this month&apos;s spending is tracking against your
+                Pay period pace
+                <SectionInfo label="Pay period pace">
+                  How spending since your payday is tracking against your
                   budget.
                 </SectionInfo>
               </span>
             }
-            hint="Spending against the monthly budget"
+            hint="Spending against the budget since payday"
             className={SECTION_HEADER}
             action={
-              stats?.month ? (
+              budgetCycle ? (
                 <span className="text-[11px] text-muted-foreground">
-                  {monthRangeLabel(stats.month)}
+                  {budgetCycle.label}
                 </span>
               ) : null
             }
@@ -821,19 +822,6 @@ function greeting(hour: number) {
   if (hour < 12) return "Good Morning";
   if (hour < 18) return "Good Afternoon";
   return "Good Evening";
-}
-
-function monthRangeLabel(month: string) {
-  const days = daysInMonth(month);
-  const start = parseYmd(`${month}-01`);
-  const end = parseYmd(`${month}-${String(days).padStart(2, "0")}`);
-  const format = (date: Date) =>
-    date.toLocaleDateString("en-GB", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
-  return `${format(start)} – ${format(end)}`;
 }
 
 function LiveClock() {
