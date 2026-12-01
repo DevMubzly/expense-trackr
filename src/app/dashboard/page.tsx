@@ -106,8 +106,8 @@ export default function DashboardPage() {
 
   const forecast = stats?.forecast;
   const budgetCycle = stats?.budgetCycle;
-  const budget = budgetCycle?.limit ?? 0;
-  const spent = budgetCycle?.spent ?? 0;
+  const budget = budgetCycle?.limit ?? stats?.totals.budget ?? 0;
+  const spent = budgetCycle?.spent ?? stats?.totals.month ?? 0;
   const pct = budget > 0 ? Math.min(100, (spent / budget) * 100) : 0;
   const remaining = Math.max(0, budget - spent);
   const trendStatus: "neutral" | "danger" | "success" =
@@ -221,7 +221,7 @@ export default function DashboardPage() {
       </header>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <aside className="order-1 grid h-full auto-rows-fr grid-cols-1 gap-4 sm:grid-cols-2 xl:order-1 xl:col-span-5">
+        <aside className="order-1 grid h-full auto-rows-fr grid-cols-2 gap-4 xl:order-1 xl:col-span-5">
           <MetricCard
             compact
             label="Spent"
@@ -288,9 +288,9 @@ export default function DashboardPage() {
             hint="Spending against the budget since payday"
             className={SECTION_HEADER}
             action={
-              budgetCycle ? (
+              budgetCycle || stats?.month ? (
                 <span className="text-[11px] text-muted-foreground">
-                  {budgetCycle.label}
+                  {budgetCycle?.label ?? stats?.monthLabel}
                 </span>
               ) : null
             }

@@ -197,10 +197,12 @@ export function InsightsBento({ period }: { period: StatPeriod }) {
     weekdayStats?.monthLabel ?? stats?.monthLabel ?? "This month";
   const categoriesLabel =
     categoriesStats?.monthLabel ?? stats?.monthLabel ?? "This month";
+  const cumulativeLabel =
+    cumulativeStats?.monthLabel ?? stats?.monthLabel ?? "This month";
   const cumulativeCycleLabel =
-    cumulativeStats?.budgetCycle.label ??
-    stats?.budgetCycle.label ??
-    "This pay period";
+    cumulativeStats?.budgetCycle?.label ??
+    stats?.budgetCycle?.label ??
+    cumulativeLabel;
   const months = stats?.months ?? [];
   const MONTHS_PER_PAGE = 6;
   const monthPageCount = Math.max(

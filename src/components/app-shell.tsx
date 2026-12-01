@@ -560,7 +560,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const today = stats?.totals.todayNet ?? 0;
   const remaining = Math.max(
     0,
-    (stats?.budgetCycle.limit ?? 0) - (stats?.budgetCycle.spent ?? 0),
+    (stats?.budgetCycle?.limit ?? stats?.totals.budget ?? 0) -
+      (stats?.budgetCycle?.spent ?? stats?.totals.month ?? 0),
   );
 
   if (publicRoute) return <>{children}</>;
